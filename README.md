@@ -82,3 +82,50 @@ A matching current result returns False even if the source differs. A changed
 result requires a correction reason, so replaying the original import after
 a correction raises ValueError. Successful writes return True. Event keys
 ignore case and whitespace. Use ISO dates and positive elapsed seconds.
+
+## Offline discovery
+
+Use `discovery.py` with manually supplied public competition text. Preview
+structured leads with `extract_leads` before saving. Supply one competition per
+call and one result per line. Put the date and venue above the results and
+use an event heading or include the event on each line.
+
+```python
+from discovery import DiscoveryStore, extract_leads
+
+bulletin = """በቆጂ 2025-03-19
+800 ሜትር
+ስም፡ ምሳሌ ሙከራ ዕድሜ 19 1:59.25
+1500m
+Name: Example Runner, age 18, 4:07.50
+"""
+metadata = dict(source_url="https://example.org/fictional-meet", source_type="ocr")
+for lead in extract_leads(bulletin, **metadata):
+    print(lead.event, lead.seconds, lead.review_reasons)
+
+store = DiscoveryStore("discovery.sqlite3")
+print(store.import_text(bulletin, **metadata))  # 2 on first import, 0 on replay
+for lead in store.leads():
+    print(lead.verification_status, lead.review_reasons)
+```
+
+- Use `source_type="announcement"` for schedules, `"results"` for race sheets
+  or `"ocr"` for plain text already extracted from a scan. For a UTF-8 file,
+  pass `Path("bulletin.txt").read_text(encoding="utf-8")` from `pathlib`.
+  OCR leads always require review. The importer never fetches a URL.
+- Supported places include Arsi (አርሲ), Bale (ባሌ), Bekoji (በቆጂ) and
+  Addis Ababa (አዲስ አበባ). Prefer Gregorian YYYY-MM-DD or full English
+  month names. Use Arabic digits and times like 1:58.35, 118.35 seconds
+  or 1 ደቂቃ 58.35 ሰከንድ. Only explicit ages are read.
+- Missing fields become Python `None` and SQL NULL. Check review reasons for
+  ambiguous values, malformed times and unlabelled names. Read `store.leads()`
+  after imports to see possible conflicts across reports for the same name,
+  event and day (or source URL when undated). Different rounds can trigger
+  this check. All rows remain UNVERIFIED, even with no review reasons.
+- Only structured fields go into `discovery_leads`. Repeated normalized rows
+  from the same source are ignored. Different sources or review flags can
+  produce separate leads. There is no automatic link to verified records.
+- Remove private details before import. Common contact patterns are filtered,
+  URL queries and fragments are dropped, and raw input is discarded. Filters
+  cannot guarantee redaction. Use public competition URLs only. Keep source
+  files and local databases out of Git. Use fictional data for tests.
