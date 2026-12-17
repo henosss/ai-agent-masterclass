@@ -45,9 +45,10 @@ class _ChatProvider:
             "response_format": {"type": "json_object"},
         }
         headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
         request = Request(self.endpoint, json.dumps(payload).encode(), headers)
+        if self.api_key:
+            # Never forward credentials to a redirect target.
+            request.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
         with urlopen(request, timeout=30) as response:
             try:
                 content = json.load(response)["choices"][0]["message"]["content"]

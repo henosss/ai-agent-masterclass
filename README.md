@@ -145,3 +145,7 @@ agent = Agent(store, decision_engine=LocalProvider("llama3.2"))
 - `OpenAIProvider(model)` and `GeminiProvider(model)` use `OPENAI_API_KEY` and `GEMINI_API_KEY`, respectively. Choose a model supporting JSON mode.
 
 Each network decision sends the objective, athlete and last tool result to the configured endpoint. Cloud calls may incur charges outside the simulated budget. Models can defer for review or confirm the default screening step. Unexpected responses defer, and network errors propagate to the caller.
+
+Leaving out `decision_engine` keeps screening offline even when API keys are set.
+Discovery runs independently and stays offline. Use synthetic screening inputs,
+keep credentials outside source control and use only trusted model endpoints.

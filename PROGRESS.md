@@ -63,3 +63,11 @@ times, ambiguous names and OCR errors need human review. Matching uses
 reported fields, so distinct anonymous results may collapse and conflicting
 reports may represent different races. Local SQLite files are unencrypted.
 No verification or promotion workflow is included.
+
+## Optional LLM screening providers
+
+The agent still uses simulated decisions by default. OpenAI, Gemini and
+local chat models can confirm a screening step or defer to a reviewer.
+The application selects the tool and arguments. Offline discovery is unchanged.
+Provider tests use mocked responses and cover unexpected actions and redirects.
+Live provider compatibility remains unverified.

@@ -39,3 +39,23 @@ class ProviderTests(unittest.TestCase):
         sent = request.call_args.args[0]
         self.assertEqual(sent.get_header("Authorization"), "Bearer test-key")
         self.assertEqual(sent.host, "generativelanguage.googleapis.com")
+
+    @patch("llm_provider.urlopen")
+    def test_redirect_does_not_forward_credentials(self, request):
+        from urllib.request import HTTPRedirectHandler
+
+        request.return_value = response({"kind": "tool"})
+        OpenAIProvider("test", "test-key")(self.context)
+        sent = request.call_args.args[0]
+        self.assertEqual(sent.get_header("Authorization"), "Bearer test-key")
+        redirected = HTTPRedirectHandler().redirect_request(
+            sent, None, 302, "Found", {}, "https://example.invalid/"
+        )
+        self.assertFalse(redirected.has_header("Authorization"))
+
+    @patch("llm_provider.urlopen")
+    def test_model_cannot_supply_tool_or_arguments(self, request):
+        request.return_value = response({
+            "kind": "tool", "tool_name": "other", "arguments": {"age": 99}
+        })
+        self.assertEqual(LocalProvider("test")(self.context).kind, "defer")
