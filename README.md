@@ -58,3 +58,27 @@ Decisions report the reason, proposed cost, projected total, approved cost, evid
 A deferred task can resume with additional information. Supplied screening fields update the existing athlete record. A completed task returns its existing checkpoint. When the iteration cap is reached, the task is deferred and can be resumed in a later call.
 
 The agent reserves the approved cost and records an `executing` checkpoint before invoking a tool. If the handler fails or the process stops mid-call, the outcome may be unknown. The reservation stays in place and the agent leaves the checkpoint for review. After reviewing the tool outcome and reconciling the recorded cost, an operator can use `CheckpointStore.update` to make the task eligible to resume. Side-effect metadata describes tool behavior. Permission checks use the labels passed to the agent, and registered Python handlers run locally with the process's privileges.
+
+## Persistent race results
+
+Use stable fictional athlete IDs and a unique race ID for each start, including
+the meet, event and round. Reuse those IDs when importing or correcting a race.
+
+```python
+from athletes import AthleteStore
+from tools import evaluate_athlete
+
+store = AthleteStore("athletes.sqlite3")
+race = ("fiction-1", "demo-800-heat", "800 m", "2025-03-01")
+store.record_result(*race, 111, verified=True, source="fictional meet sheet")
+store.record_result(*race, 109.5, verified=True, source="amended sheet",
+                    correction_reason="timing review")
+print(store.history(*race[:2]))
+print(store.progression("fiction-1", "800m"))
+print(evaluate_athlete(age=19, pb_seconds=store.personal_bests("fiction-1").get("800m")))
+```
+
+A matching current result returns False even if the source differs. A changed
+result requires a correction reason, so replaying the original import after
+a correction raises ValueError. Successful writes return True. Event keys
+ignore case and whitespace. Use ISO dates and positive elapsed seconds.
