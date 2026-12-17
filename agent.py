@@ -85,6 +85,9 @@ class Agent:
         last_tool_result = None
         if not checkpoint.collected_information.get("input_issues"):
             last_tool_result = checkpoint.collected_information.get("last_tool_result")
+        begin_run = getattr(self.decision_engine, "begin_run", None)
+        if callable(begin_run):
+            begin_run()
         for iteration in range(1, MAX_ITERATIONS + 1):
             context = {
                 **asdict(checkpoint),
