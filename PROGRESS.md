@@ -36,3 +36,30 @@ start can produce duplicates. The store supports timed races only and sorts
 same-day races by race ID, so use sortable IDs when round order matters.
 Screening remains specific to 800 m. The database is local and unencrypted.
 Use fictional data only and keep database files out of version control.
+
+## Offline athlete discovery
+
+Implemented a standard-library importer for manually supplied English and
+Amharic announcements, result sheets and previously extracted OCR text.
+It recognizes 800 m and 1500 m marks, converts times to seconds and extracts
+explicit names, reported ages, dates and locations in Arsi, Bale, Bekoji
+and Addis Ababa. Source categories and public URLs are supplied separately.
+
+DiscoveryStore stores structured UNVERIFIED rows in discovery_leads with
+a unique fingerprint for replay protection. Missing values are NULL.
+Review reasons identify uncertain fields and possible conflicting reports.
+The importer discards raw text and never writes to verified race tables.
+No network access, athlete outreach, age inference, OCR engine or LLM is used.
+
+Validation with `python3 -m unittest discover` passed 34 tests on the original
+main checkout and 45 tests after implementation. The 11 new tests cover
+bilingual text, multiple results, announcements, OCR, missing and conflicting
+fields, time validation, contact filtering, duplicate imports, fresh-process
+persistence and isolation from verified results in a shared database.
+
+Limitations include rule-based parsing of short rows, inherited headings,
+limited spellings and no Ethiopian calendar conversion. Free prose, clock
+times, ambiguous names and OCR errors need human review. Matching uses
+reported fields, so distinct anonymous results may collapse and conflicting
+reports may represent different races. Local SQLite files are unencrypted.
+No verification or promotion workflow is included.
