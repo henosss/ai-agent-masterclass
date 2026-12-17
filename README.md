@@ -144,8 +144,64 @@ agent = Agent(store, decision_engine=LocalProvider("llama3.2"))
 - `LocalProvider(model)` uses an OpenAI-compatible server with JSON mode at `http://127.0.0.1:11434/v1`. Override `base_url` if needed.
 - `OpenAIProvider(model)` and `GeminiProvider(model)` use `OPENAI_API_KEY` and `GEMINI_API_KEY`, respectively. Choose a model supporting JSON mode.
 
-Each network decision sends the objective, athlete and last tool result to the configured endpoint. Cloud calls may incur charges outside the simulated budget. Models can defer for review or confirm the default screening step. Unexpected responses defer, and network errors propagate to the caller.
+Each network decision sends the objective, athlete and last tool result to the configured endpoint. Cloud calls may incur charges outside the simulated budget. Models can defer for review or confirm the default screening step. Connection failures, HTTP errors, timeouts and invalid responses defer screening without retrying. Each attempt uses a 30-second socket timeout and a 1 MiB response limit.
 
 Leaving out `decision_engine` keeps screening offline even when API keys are set.
-Discovery runs independently and stays offline. Use synthetic screening inputs,
+Discovery stays offline unless you supply an extractor. Use synthetic screening inputs,
 keep credentials outside source control and use only trusted model endpoints.
+
+### Request and spending limits
+
+All chat providers accept the same limits. This example configures a provider
+without calling it. The numbers illustrate the accounting rules only.
+
+```python
+from llm_provider import OpenAIProvider
+
+provider = OpenAIProvider(
+    "your-model", max_requests=3,
+    budget_microusd=10_000, request_ceiling_microusd=5_000,
+)
+```
+
+- Each `Agent.run` starts a fresh allowance, including on resume. The default
+  is five requests. Zero blocks requests. Use one provider per concurrent run.
+  For standalone extraction the allowance spans the batch. Call
+  `provider.begin_run()` only at the start of a new batch.
+- One million micro-USD equals $1. The example reserves $0.005 per attempt,
+  allowing two attempts within $0.01. Failures consume the full reservation.
+  A configured budget blocks calls when the ceiling is unknown. Omitting the
+  budget leaves spending uncapped. The simulated tool budget is independent.
+- Supply a guaranteed worst-case per-request ceiling covering the largest
+  input, 512 output tokens and any other charges. The application enforces
+  the reservation limit. It cannot verify pricing or cap the vendor invoice
+  if that ceiling is too low. Leave the ceiling unset with a configured
+  budget until you know the bound.
+- Inspect `provider.usage` before the next run for requests, reserved micro-USD
+  (None if unknown), reported prompt, completion and total tokens, and
+  `missing_usage`, the count of attempts without a known token total.
+  Counters are in memory. No response bodies or transport errors are logged.
+
+### Optional English and Amharic extraction
+
+```python
+from discovery import extract_leads
+from extraction import AnnouncementExtractor
+from llm_provider import LocalProvider
+
+extractor = AnnouncementExtractor(LocalProvider("llama3.2", max_requests=2))
+rows = extract_leads("በ800 ሜትር፣ አሸናፊ፡ ምሳሌ ሯጭ፣ 1:55", extractor=extractor)
+```
+
+The Python parser runs first. For one short, single-line result with a gap,
+the extractor can ask the model to confirm a literal Winner, Runner, አሸናፊ
+or ሯጭ label or a distance such as `800-meter`. It skips conflicting rows,
+multiline reports and detected contacts. The entire eligible line goes to the
+endpoint. Remove private data first. Contact detection is incomplete.
+
+Only exact candidate matches can fill missing name or event fields. All other
+facts stay under parser control. Unresolved ambiguities need human review.
+Model-assisted rows retain parser flags and gain `model_assisted`. Failed
+requests leave parser results intact. Passing the same extractor option to
+`DiscoveryStore.import_text` writes only UNVERIFIED leads. Reimports with
+different evidence may create separate leads. Verified records are untouched.

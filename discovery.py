@@ -188,7 +188,7 @@ def _performance(line, reasons):
     return name, age, seconds, bool(matches) or "invalid_time" in reasons
 
 
-def extract_leads(text, *, source_url=None, source_type=None):
+def extract_leads(text, *, source_url=None, source_type=None, extractor=None):
     """Parse one competition per call. Standalone headings scope following rows."""
     source_url = _url(source_url)
     if source_type is not None:
@@ -251,7 +251,10 @@ def extract_leads(text, *, source_url=None, source_type=None):
         else:
             pending = None
             leads.extend(rows)
-    return list(dict.fromkeys(leads + (pending or [])))
+    rows = list(dict.fromkeys(leads + (pending or [])))
+    if extractor is not None:
+        return extractor.enrich(text.strip(), rows)
+    return rows
 
 
 class DiscoveryStore:

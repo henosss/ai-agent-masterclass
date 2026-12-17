@@ -49,7 +49,7 @@ DiscoveryStore stores structured UNVERIFIED rows in discovery_leads with
 a unique fingerprint for replay protection. Missing values are NULL.
 Review reasons identify uncertain fields and possible conflicting reports.
 The importer discards raw text and never writes to verified race tables.
-No network access, athlete outreach, age inference, OCR engine or LLM is used.
+The default parser uses no network access, athlete outreach, age inference, OCR engine or LLM.
 
 Validation with `python3 -m unittest discover` passed 34 tests on the original
 main checkout and 45 tests after implementation. The 11 new tests cover
@@ -71,3 +71,14 @@ local chat models can confirm a screening step or defer to a reviewer.
 The application selects the tool and arguments. Offline discovery is unchanged.
 Provider tests use mocked responses and cover unexpected actions and redirects.
 Live provider compatibility remains unverified.
+
+## PR 4 review updates
+
+- Network failures defer screening without retries. Responses are size limited.
+- Per-run request limits and optional spending reservations cover screening
+  and extraction. Token counts are recorded when available. Operators supply
+  the per-request cost bound. Actual vendor billing remains unverified.
+- Added optional English and Amharic evidence selection after local parsing.
+  It can fill missing names or distances on single results. Ambiguous reports
+  remain subject to review. Simulation and offline parsing remain the defaults.
+- All 53 previous tests and 12 new tests passed with mocked model transport.
