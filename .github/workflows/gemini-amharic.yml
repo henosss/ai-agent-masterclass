@@ -1,0 +1,55 @@
+name: Gemini Amharic smoke test
+
+"on":
+  workflow_dispatch:
+    inputs:
+      confirm_free_tier:
+        description: I verified the key belongs to a free-tier project and authorize one request
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_free_tier && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Compare four fields on one fictional result
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        shell: python
+        run: |
+          import os
+          import sys
+          sys.path.insert(0, os.environ["GITHUB_WORKSPACE"])
+          from discovery import extract_leads
+          from extraction import AnnouncementExtractor
+          from llm_provider import GeminiProvider
+
+          if not os.environ.get("GEMINI_API_KEY"):
+              sys.exit("Missing GEMINI_API_KEY repository secret.")
+          text = "በአዲስ አበባ በ1500 ሜትር፣ አሸናፊ፡ ምሳሌ ሯጭ፣ 4:18.62"
+          expected = dict(location="Addis Ababa", event="1500m",
+                          seconds=258.62, athlete_name="ምሳሌ ሯጭ")
+          baseline, = extract_leads(text)
+          if baseline.athlete_name is not None:
+              sys.exit("Parser already found the name. Update the fixture before testing.")
+          provider = GeminiProvider("gemini-3.1-flash-lite", max_requests=1)
+          assisted, = extract_leads(text, extractor=AnnouncementExtractor(provider))
+          usage = provider.usage
+          print("Requests reserved:", usage.requests)
+          print("Total tokens:", "unavailable" if usage.missing_usage or not usage.requests else usage.total_tokens)
+          for label, row in [("Python", baseline), ("Python + Gemini", assisted)]:
+              if row.verification_status != "UNVERIFIED":
+                  sys.exit("Unexpected verification status.")
+              matched = sum(getattr(row, k) == v for k, v in expected.items())
+              print(f"{label}: {matched}/4 fields correct on one fictional example")
+          if usage.requests != 1 or "model_assisted" not in assisted.review_reasons or matched != 4:
+              sys.exit("No complete model-assisted match. Check model access, quota and response format.")
