@@ -28,6 +28,7 @@ jobs:
         run: |
           import os
           import sys
+          from time import monotonic
           sys.path.insert(0, os.environ["GITHUB_WORKSPACE"])
           from discovery import extract_leads
           from extraction import AnnouncementExtractor
@@ -42,14 +43,22 @@ jobs:
           if baseline.athlete_name is not None:
               sys.exit("Parser already found the name. Update the fixture before testing.")
           provider = GeminiProvider("gemini-3.1-flash-lite", max_requests=1)
-          assisted, = extract_leads(text, extractor=AnnouncementExtractor(provider))
+          extractor = AnnouncementExtractor(provider)
+          start = monotonic()
+          assisted, = extract_leads(text, extractor=extractor)
+          print(f"Assisted extraction time: {monotonic() - start:.3f}s")
+          print("Provider response:", provider.usage.last_response)
+          for field, status in extractor.field_status.items():
+              print(f"Evidence check for {field}: {status}")
           usage = provider.usage
           print("Requests reserved:", usage.requests)
           print("Total tokens:", "unavailable" if usage.missing_usage or not usage.requests else usage.total_tokens)
           for label, row in [("Python", baseline), ("Python + Gemini", assisted)]:
               if row.verification_status != "UNVERIFIED":
                   sys.exit("Unexpected verification status.")
-              matched = sum(getattr(row, k) == v for k, v in expected.items())
+              failed = [k for k, v in expected.items() if getattr(row, k) != v]
+              print(f"{label} mismatches:", ", ".join(failed) or "none")
+              matched = len(expected) - len(failed)
               print(f"{label}: {matched}/4 fields correct on one fictional example")
           if usage.requests != 1 or "model_assisted" not in assisted.review_reasons or matched != 4:
-              sys.exit("No complete model-assisted match. Check model access, quota and response format.")
+              sys.exit("No complete model-assisted match. See provider and field diagnostics above.")
