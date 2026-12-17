@@ -34,8 +34,13 @@ PLACES = {
     "Bekoji": r"bekoji|bekojji|bekodji|በቆጂ|በኮጂ",
     "Addis Ababa": r"addis[ -]*(?:ababa|abeba)|አዲስ\s*አበባ|ኣዲስ\s*ኣበባ",
 }
-EVENT = re.compile(r"(?<!\w)የ?(800|1,?500)\s*(?:met(?:er|re)s?|m|ሜትር|ሜ)(?!\w)", re.I)
-DATE = re.compile(r"\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})\b")
+# Match grammatical prefixes only at the start of a complete numeric token.
+DISTANCE = r"\s*(?:met(?:er|re)s?|m|ሜትር|ሜትሩ|ሜ)(?!\w)"
+EVENT = re.compile(r"(?<!\w)[በየ]?(800|1,?500)" + DISTANCE, re.I)
+OTHER_DISTANCE = re.compile(r"(?<!\w)[በየ]?\d+" + DISTANCE, re.I)
+DATE = re.compile(
+    r"(?<!\w)[በየ]?(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})\b"
+)
 MONTHS = {name.lower(): i for i, name in enumerate(calendar.month_name) if name}
 MONTH = "|".join(MONTHS)
 WRITTEN_DATE = re.compile(
@@ -48,7 +53,11 @@ def _numeric_date(match):
     return f"{year}-{number:02}-{int(day or day_second):02}"
 
 
-AGE = re.compile(r"(?:\baged?|ዕድሜ|እድሜ)\s*[:=፡]?\s*(\d+)|\b(\d+)\s*[- ]?(?:years?[- ]old|ዓመት|አመት)", re.I)
+AGE = re.compile(
+    r"(?:\baged?|ዕድሜ|እድሜ)\s*[:=፡]?\s*(\d+)"
+    r"|(?<![\w:/.-])የ?(\d{1,3})\s*-?\s*(?:years?[- ]old|[ዓአ]መ[ትቱቷ])(?!\w)",
+    re.I,
+)
 TIME = re.compile(
     r"(?<![\w.])(?:(\d+):([\d.]*\d)|(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s|ሰከንድ)\b"
     r"|([0-9]+\.[0-9]+)(?!\w))", re.I)
@@ -86,12 +95,12 @@ def _name(line):
         line = line[labels[0].end():]
     elif not TIME.search(line):
         return None, False
-    if not labels:
-        line = line[:TIME.search(line).start()]
+    # A bare አትሌት before the mark does not label the prose after it.
+    if mark := TIME.search(line):
+        line = line[:mark.start()]
     line = AGE.sub("|", line)
     line = re.sub(r"^\s*\d+[.)]?\s+", "", line)
     line = re.sub(r"\b(?:time|age|aged|result|in|ran|finished|clocked|location|date)\b|ዕድሜ|እድሜ|ሰዓት", "|", line, flags=re.I)
-    line = TIME.sub("|", line)
     for candidate in re.split(r"[,;|():፡፣።=]|\s+[-–—]\s+", line):
         candidate = candidate.strip(" .-")
         if not candidate:
@@ -203,7 +212,7 @@ def extract_leads(text, *, source_url=None, source_type=None):
         if events:
             unsupported = False
             context["events"] = list(dict.fromkeys(events))
-        elif re.search(r"\b\d+\s*(?:m|metres?|meters?|ሜትር)\b", line, re.I):
+        elif OTHER_DISTANCE.search(line):
             unsupported = True
         if unsupported:
             continue

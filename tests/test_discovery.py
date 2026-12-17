@@ -35,6 +35,35 @@ class ExtractionTests(unittest.TestCase):
             self.assertEqual(row.source_url, "https://example.org/results")
             self.assertEqual(row.source_type, "results")
 
+    def test_amharic_arsi_report(self):
+        row, = extract_leads(
+            "በአርሲ ዞን በተካሄደው የታዳጊዎች አትሌቲክስ ውድድር የ16 ዓመቱ አትሌት "
+            "በ800 ሜትር 1:49.30 በመሮጥ አሸናፊ ሆኗል።"
+        )
+        self.assertEqual((row.location, row.event, row.reported_age, row.seconds,
+                          row.athlete_name, row.verification_status),
+                         ("Arsi", "800m", 16, 109.30, None, "UNVERIFIED"))
+
+    def test_amharic_attached_forms(self):
+        for text, event, age in [
+            ("የ17 ዓመቷ በ1500 ሜትር 4:10", "1500m", 17),
+            ("የ18 አመት በ800ሜ 1:55", "800m", 18),
+            ("የ16አመቷ በ800ሜትሩ 1:58", "800m", 16),
+        ]:
+            with self.subTest(text=text):
+                row, = extract_leads(text)
+                self.assertEqual((row.event, row.reported_age), (event, age))
+
+    def test_amharic_date_and_distance_boundaries(self):
+        row, = extract_leads("በ2025-03-16 በ800ሜ 1:49.30")
+        self.assertEqual(row.competition_date, "2025-03-16")
+        self.assertIsNone(row.reported_age)
+        row, = extract_leads("የ2025 ዓመት በ1500 ሜትር 4:16")
+        self.assertIsNone(row.reported_age)
+        self.assertNotIn("invalid_age", row.review_reasons)
+        rows = extract_leads("በ800ሜ 1:50\nበ1800ሜ 5:12")
+        self.assertEqual([r.seconds for r in rows], [110])
+
     def test_amharic_ocr(self):
         row, = extract_leads("አዲስ አበባ 1500 ሜትር ስም፡ ምሳሌ ሙከራ ዕድሜ 19 4:12.50", source_type="ocr")
         self.assertEqual(row.athlete_name, "ምሳሌ ሙከራ")
