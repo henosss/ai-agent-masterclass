@@ -129,3 +129,19 @@ for lead in store.leads():
   URL queries and fragments are dropped, and raw input is discarded. Filters
   cannot guarantee redaction. Use public competition URLs only. Keep source
   files and local databases out of Git. Use fictional data for tests.
+
+## Optional screening providers
+
+Pass a callable from `llm_provider.py` to the agent. For example, with an existing store and an installed local model:
+
+```python
+from llm_provider import LocalProvider
+
+agent = Agent(store, decision_engine=LocalProvider("llama3.2"))
+```
+
+- `SimulatedProvider()` reproduces the default offline behavior.
+- `LocalProvider(model)` uses an OpenAI-compatible server with JSON mode at `http://127.0.0.1:11434/v1`. Override `base_url` if needed.
+- `OpenAIProvider(model)` and `GeminiProvider(model)` use `OPENAI_API_KEY` and `GEMINI_API_KEY`, respectively. Choose a model supporting JSON mode.
+
+Each network decision sends the objective, athlete and last tool result to the configured endpoint. Cloud calls may incur charges outside the simulated budget. Models can defer for review or confirm the default screening step. Unexpected responses defer, and network errors propagate to the caller.
