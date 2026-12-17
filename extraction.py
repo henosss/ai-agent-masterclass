@@ -23,8 +23,10 @@ class AnnouncementExtractor:
 
     def __init__(self, provider):
         self.provider = provider
+        self.field_status = {}
 
     def enrich(self, text, rows):
+        self.field_status = {}
         if len(rows) != 1 or len(text.splitlines()) != 1 or len(text) > 4000:
             return rows
         row = rows[0]
@@ -47,9 +49,23 @@ class AnnouncementExtractor:
             return rows
 
         result = self.provider.request_json(_PROMPT, {"announcement": text})
-        if not result or set(result) - {"athlete_name", "event"}:
+        if result is None:
+            self.field_status = dict.fromkeys(candidates, "no_usable_response")
+            return rows
+        if set(result) - {"athlete_name", "event"}:
+            self.field_status = dict.fromkeys(candidates, "rejected_extra_fields")
             return rows
         changes = {key: value for key, value in candidates.items() if result.get(key) == value}
+        for key in candidates:
+            if key in changes:
+                status = "accepted"
+            elif key not in result:
+                status = "missing"
+            elif result[key] is None:
+                status = "null"
+            else:
+                status = "rejected_evidence_mismatch"
+            self.field_status[key] = status
         if not changes:
             return rows
         if "event" in changes:
