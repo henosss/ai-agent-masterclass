@@ -82,3 +82,14 @@ Live provider compatibility remains unverified.
   It can fill missing names or distances on single results. Ambiguous reports
   remain subject to review. Simulation and offline parsing remain the defaults.
 - All 53 previous tests and 12 new tests passed with mocked model transport.
+
+## Competition imports
+
+- Added local batch processing for men's and women's 800 m and 1500 m result tables,
+  including separate rounds, non-finishes and uncertain ages. No live scraper or scheduler.
+- Six new tests and 68 previous tests passed. A temporary integration check on five
+  partial results tables from the Ethiopian Championships (7234052) and Addis Ababa
+  Grand Prix (7239468) imported 74 times and one DNF. Repeating added zero rows.
+  No real athlete data or database is included in this branch.
+- Remaining limits include same-name ambiguity, source format variation and the
+  need for authorized exports. Age rankings and promotion to verified data are pending.
