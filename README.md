@@ -205,3 +205,40 @@ Model-assisted rows retain parser flags and gain `model_assisted`. Failed
 requests leave parser results intact. Passing the same extractor option to
 `DiscoveryStore.import_text` writes only UNVERIFIED leads. Reimports with
 different evidence may create separate leads. Verified records are untouched.
+
+## Import competition tables
+
+Run `python3 competition.py /private/path/results.db /private/path/inbox` to process
+every UTF-8 `*.results.txt` in a folder. You can also pass one or more files.
+Use a private directory outside the repository. The database is local and unencrypted.
+Use authorized exports only. The command does not download websites or call an LLM.
+
+Each file starts with the public meet results URL, followed by its title, optional
+venue heading, date and tables. Example with fictional rows:
+
+```text
+https://worldathletics.org/competition/calendar-results/results/7234052?eventId=10229501
+# Fictional meet
+### 24–29 MAR 2026
+## Men's 800 Metres
+Semifinal - Heat 1
+Place | Name | Birth Date | | Mark
+1. | Sample Runner | 2008 | ETH | 1:55.05
+Final
+Place | Name | Birth Date | | Mark
+ | Sample Runner | 2008 | ETH | DNF
+```
+
+Use pipes or tabs, retaining blank columns. Repeat event headings for other groups.
+Dates use English month abbreviations, single days or same-month ranges. Include
+the heat identifier where applicable. Unsupported formats or conflicting rows
+abort the import transaction. The identity key combines meet, category, distance,
+round/heat, normalized name and country. Same-name athletes can collide. Review
+conflicts against the source before reimporting. This is separate from verified PBs.
+
+Query `competition_review` for start/end dates, age bounds at the meet, group
+(under 20, 20 plus or uncertain), time_ms, status and review_status. Age bands
+are for scouting only. A non-finish creates a review flag with no inferred cause.
+Birth year and inferred age bounds are stored, not full birth dates. Every row
+remains UNVERIFIED. Duplicate rows retain the first source URL. URL filters
+retain eventId and gender only for recognized World Athletics results links.

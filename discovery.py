@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import sqlite3
 import unicodedata
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 
 
 @dataclass(frozen=True)
@@ -116,6 +116,18 @@ def _url(value):
     if not value:
         return None
     parsed = urlsplit(value.strip())
+    # A meet ID is not a phone number. Preserve only public event selectors.
+    if (parsed.scheme == "https"
+            and parsed.netloc in ("worldathletics.org", "www.worldathletics.org")
+            and re.fullmatch(r"/competition/calendar-results/results/[0-9]{7}/?", parsed.path)):
+        params = {}
+        for key, item in parse_qsl(parsed.query):
+            if ((key == "eventId" and re.fullmatch(r"[0-9]{8}", item))
+                    or (key == "gender" and item in ("M", "W", "F"))):
+                if key in params and params[key] != item:
+                    raise ValueError("Conflicting event selectors")
+                params[key] = item
+        return parsed._replace(query=urlencode(sorted(params.items())), fragment="").geturl()
     if (parsed.scheme not in ("http", "https") or not parsed.hostname
             or "@" in parsed.netloc or CONTACT.search(unquote(parsed.path))):
         raise ValueError("Supply a public HTTP(S) URL without contact details")
