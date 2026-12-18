@@ -242,3 +242,33 @@ are for scouting only. A non-finish creates a review flag with no inferred cause
 Birth year and inferred age bounds are stored, not full birth dates. Every row
 remains UNVERIFIED. Duplicate rows retain the first source URL. URL filters
 retain eventId and gender only for recognized World Athletics results links.
+
+## Pipeline A — official event discovery
+
+The first connector monitors the [Addis Ababa Grand Prix organizer index](https://eafresult.com.et/results)
+for men's and women's 800 m and 1500 m events. It reports scheduled events only.
+A start list, a pending page or a final heading does not establish a performance.
+World Athletics result scraping is disabled. See its [data use notice](https://www.worldathletics.org/en/stats/records?type=2).
+Use the separate competition importer for authorized tables.
+
+After merge, select **Actions → Official event discovery → Run workflow → main**.
+Read the run summary. No API key, model or paid service is required by the script.
+To opt in to Mondays at 06:17 UTC set the repository Actions variable
+`ENABLE_OFFICIAL_DISCOVERY` to `true`. Remove it to stop weekly network checks.
+Hosted runs produce independent summaries, not a persistent athlete database.
+
+Local examples with an optional persistent event index:
+
+```sh
+python3 official_events.py --snapshot /private/path/meet.html --database /private/path/index.db
+python3 official_events.py --live --database /private/path/index.db
+```
+
+The live command checks robots.txt, refuses redirects, then reads the one public
+index. It needs an English meet title, a unique English date and visible event
+headings in the HTML. JavaScript-only pages and ambiguous dates require review.
+A missing group is not proof that no such race occurred. Last seven days includes
+today and the six previous UTC dates. The source is a single meet series, not
+a comprehensive federation calendar. No athlete names, marks or health inferences
+are written to official_event_leads. Repeat snapshots skip previously seen event
+keys. No missing or cancelled events are deleted automatically.
