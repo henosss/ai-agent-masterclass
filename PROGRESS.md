@@ -93,3 +93,12 @@ Live provider compatibility remains unverified.
   No real athlete data or database is included in this branch.
 - Remaining limits include same-name ambiguity, source format variation and the
   need for authorized exports. Age rankings and promotion to verified data are pending.
+
+## Pipeline A — organizer index
+
+First metadata connector for the Addis Ababa Grand Prix. Added manual and opt-in
+weekly reports, with optional local SQLite storage. 82 tests passed locally
+including mocked network checks. Retrieved rendered page text matched all four
+target groups. Direct HTTP from GitHub Actions remains unverified. No athlete
+marks were acquired by this connector. Broader meet coverage, authorized timing
+feeds and persistent hosted storage remain open.
